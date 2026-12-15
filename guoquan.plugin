@@ -1,0 +1,14 @@
+[Loon]
+;锅圈食汇签到积分任务，转换自QX脚本GQSH.js
+;使用方法：开启MITM，打开锅圈食汇小程序【会员/任务中心】自动捕获token凭证；会每天8点20自动执行任务，也可手动点击插件运行
+;MITM域名：apigw.zzgqsh.com
+Version=1.0
+Author=Convert from Qx script
+Description=锅圈食汇 自动签到+积分任务
+[Script]
+;请求捕获脚本，捕获token保存凭证
+gqsh_capture = type=http-request,pattern=^https:\/\/apigw\.zzgqsh\.com\/mapp\/req\/customer\.(signInList|taskGroup),script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/GQSH.js,require-body=false
+;定时任务，每日08:20执行脚本
+gqsh_task = type=cron,cronexp=20 8 * * *,script-path=https://raw.githubusercontent.com/ZenmoFeiShi/Qx/refs/heads/main/GQSH.js,timeout=120
+[MITM]
+hostname=apigw.zzgqsh.com
