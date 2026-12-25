@@ -1,14 +1,9 @@
 #!name=一点点奶茶签到
 #!desc=一点点奶茶（alittleTea+）每日签到、连签奖励、自动补签、资料100积分、订阅50积分、分享积分
 
-[Argument]
-cookie = switch,true,type=boolean,tag=一点点自动获取CK
-cron = switch,true,type=boolean,tag=一点点自动签到
-crontime = input,"38 8 * * *",type=string,tag=签到时间
-
 [Script]
-request if ${url} ~= /^https:\/\/crmapi\.alittle-group\.cn\// then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/ydd.js", {${cookie}}) with enable=${cookie}, requires_body=true, tag="一点点CK捕获"
-cron ${crontime} then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/ydd.js", {${cron}}) with enable=${cron}, timeout=60, tag="一点点奶茶签到"
+http-request ^https:\/\/crmapi\.alittle-group\.cn\/ script-path=https://raw.githubusercontent.com/leng128888/Ikuuu/main/ydd.js, requires-body=true, tag=一点点CK捕获
+cron "01 11 * * *" script-path=https://raw.githubusercontent.com/leng128888/Ikuuu/main/ydd.js, tag=一点点奶茶签到
 
 [MITM]
 hostname = crmapi.alittle-group.cn
