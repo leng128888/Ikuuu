@@ -13,7 +13,7 @@ Loon 插件配置示例（t3.plugin）：
 [Script]
 http-request ^https:\/\/passenger\.t3go\.cn\/ script-path=https://raw.githubusercontent.com/leng128888/Ikuuu/main/t3.js, requires-body=true, tag=T3 CK捕获
 http-response ^https:\/\/passenger\.t3go\.cn\/cua-user-api-c\/api\/passenger\/v1\/wpn\/checkLogin script-path=https://raw.githubusercontent.com/leng128888/Ikuuu/main/t3.js, requires-body=true, tag=T3 登录响应捕获
-cron "18 9 * * *" script-path=https://raw.githubusercontent.com/leng128888/Ikuuu/main/t3.js, tag=T3打车签到与福气任务
+cron "01 11 * * *" script-path=https://raw.githubusercontent.com/leng128888/Ikuuu/main/t3.js, tag=T3打车签到与福气任务
 
 [MITM]
 hostname = passenger.t3go.cn
