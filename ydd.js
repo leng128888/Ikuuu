@@ -1,21 +1,29 @@
 //2026/12/24
 /*
-@Name：一点点奶茶签到（多账号）
-@Author：TG@ZenMoFiShi
+@Name：一点点奶茶签到（多账号）- Loon版
+@Author：TG@ZenMoFiShi (Loon 移植)
 @Version：2.0.0
 @Desc：一点点奶茶（alittleTea+）小程序每日签到与连签天数奖励核对、自动补签（仅消耗已有次数、不自动下单）、订阅保持50积分领取与分享积分任务（周上限100积分），自动获取并用 openid+unionid 自动刷新 CK（打开小程序我的/签到页一次即可捕获）
-[rewrite_local]
-^https:\/\/crmapi\.alittle-group\.cn\/ url script-request-header https://raw.githubusercontent.com/Xhy333/QuantumultX/refs/heads/main/ZDH/Ydd.js
 
-[task_local]
-38 8 * * * https://raw.githubusercontent.com/Xhy333/QuantumultX/refs/heads/main/ZDH/Ydd.js, tag=一点点奶茶签到, enabled=true, img-url=https://raw.githubusercontent.com/Xhy333/QuantumultX/main/icon/Ydd.png
+=========================================
+Loon 插件配置示例（保存为 Ydd.plugin 或写入 Loon 配置）：
+=========================================
+
+[Script]
+http-request ^https:\/\/crmapi\.alittle-group\.cn\/ script-path=https://raw.githubusercontent.com/Xhy333/QuantumultX/refs/heads/main/ZDH/Ydd.js, requires-body=true, tag=一点点奶茶CK捕获
+cron "38 8 * * *" script-path=https://raw.githubusercontent.com/Xhy333/QuantumultX/refs/heads/main/ZDH/Ydd.js, tag=一点点奶茶签到
 
 [MITM]
 hostname = crmapi.alittle-group.cn
+
+如需传参（可选），可在 cron 行后追加：
+, argument=autoProfile=true&autoResign=true&shareTask=true&shareCap=100&birthday=2000-01-01&gender=3
+
+=========================================
 */
 
 var AL_NAME = "一点点奶茶签到";
-var AL_STORE = "alittle_qx_auth_v2";
+var AL_STORE = "alittle_loon_auth_v2";
 var AL_API_URL = "https://crmapi.alittle-group.cn/open";
 var AL_APP_ID = "202201129689";
 var AL_KEY = "4645f747025858aa92bdf966eb3d3abc";
@@ -84,9 +92,10 @@ function alMd5(str) {
   return leHex(a0) + leHex(b0) + leHex(c0) + leHex(d0);
 }
 
+/* ============ 存储（Loon） ============ */
 function alGet(key, def) {
   try {
-    var s = $prefs.valueForKey(key);
+    var s = $persistentStore.read(key);
     return s ? JSON.parse(s) : def;
   } catch (e) {
     return def;
@@ -94,7 +103,7 @@ function alGet(key, def) {
 }
 
 function alSet(key, val) {
-  try { $prefs.setValueForKey(JSON.stringify(val), key); } catch (e) {}
+  try { $persistentStore.write(JSON.stringify(val), key); } catch (e) {}
 }
 
 function alHeader(h, name) {
@@ -276,7 +285,7 @@ function alCapture() {
     if ((changed || isNew) && now - Number(acc.lastCapNotify || 0) > 60000) {
       acc.lastCapNotify = now;
       alStoreSave(store);
-      $notify(AL_NAME, isNew ? "CK 已获取" : "CK 已刷新",
+      $notification.post(AL_NAME, isNew ? "CK 已获取" : "CK 已刷新",
         (acc.mobile || "账号") + " · 登录凭证已自动保存，支持 token 失效自动刷新");
     }
     console.log("[" + AL_NAME + "] 捕获 token长度=" + (acc.token || "").length +
@@ -306,11 +315,11 @@ function alMakeOpts(method, extra, token, openid, ua, referer) {
   return {
     url: AL_API_URL + "?" + qs,
     method: "GET",
-    headers: { "Content-Type": "application/json", "User-Agent": ua || AL_UA, "Referer": referer || AL_REF },
-    opts: { hints: false }
+    headers: { "Content-Type": "application/json", "User-Agent": ua || AL_UA, "Referer": referer || AL_REF }
   };
 }
 
+/* ============ HTTP（Loon 适配） ============ */
 function alFetchJson(opts, timeoutMs) {
   return new Promise(function (resolve) {
     var done = false;
@@ -319,23 +328,32 @@ function alFetchJson(opts, timeoutMs) {
       done = true;
       resolve({ errCode: -408, errMsg: "请求超时" });
     }, timeoutMs || 12000);
-    $task.fetch(opts).then(function (r) {
+
+    var callback = function (error, response, data) {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      if (error) {
+        resolve({ errCode: -501, errMsg: String(error).slice(0, 80) });
+        return;
+      }
       try {
-        var j = JSON.parse(r.body);
-        j._http = r.statusCode;
+        var j = JSON.parse(data);
+        j._http = (response && response.status) || 200;
         resolve(j);
       } catch (e) {
-        resolve({ errCode: -500, errMsg: "非JSON响应(" + (r && r.statusCode) + ")" });
+        resolve({ errCode: -500, errMsg: "非JSON响应(" + ((response && response.status) || "?") + ")" });
       }
-    }, function (err) {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      resolve({ errCode: -501, errMsg: String((err && err.error) || err || "网络异常").slice(0, 80) });
-    });
+    };
+
+    var req = { url: opts.url, headers: opts.headers || {} };
+    var method = String(opts.method || "GET").toUpperCase();
+    if (method === "POST") {
+      if (opts.body) req.body = opts.body;
+      $httpClient.post(req, callback);
+    } else {
+      $httpClient.get(req, callback);
+    }
   });
 }
 
@@ -680,16 +698,16 @@ function alRunOneAccount(acc, args, parts) {
 
   return pre.then(function (r) {
     if (!r.ok && !c.ctx.token) {
-      $notify(AL_NAME, "CK 失效且刷新失败", (acc.mobile || "账号") + " · " + (r.errMsg || "请重新打开「1点点 alittleTea+」小程序更新 CK"));
+      $notification.post(AL_NAME, "CK 失效且刷新失败", (acc.mobile || "账号") + " · " + (r.errMsg || "请重新打开「1点点 alittleTea+」小程序更新 CK"));
       return null;
     }
     return c.detail().then(function (d0) {
       if (!d0.ok) {
-        $notify(AL_NAME, "登录态校验失败", (acc.mobile || "账号") + " · " + (d0.errMsg || "无效的token") + "；请打开一次「1点点 alittleTea+」小程序刷新 CK");
+        $notification.post(AL_NAME, "登录态校验失败", (acc.mobile || "账号") + " · " + (d0.errMsg || "无效的token") + "；请打开一次「1点点 alittleTea+」小程序刷新 CK");
         return null;
       }
       if (Number(c.ctx.auth.isMember) === 2) {
-        $notify(AL_NAME, "非正式会员", (acc.mobile || "账号") + " · 尚未开通一点点会员，请先在小程序完成入会");
+        $notification.post(AL_NAME, "非正式会员", (acc.mobile || "账号") + " · 尚未开通一点点会员，请先在小程序完成入会");
         return null;
       }
       var startBonus = Number(d0.d.bonus);
@@ -709,12 +727,12 @@ function alRunOneAccount(acc, args, parts) {
         } else if (fin && typeof fin.bonus === "number") {
           lines.push("当前积分：" + fin.bonus);
         }
-        $notify(AL_NAME + " · " + tag, lines[0] ? lines[0].replace(/^签到：/, "") : "执行完成", lines.join("\n"));
+        $notification.post(AL_NAME + " · " + tag, lines[0] ? lines[0].replace(/^签到：/, "") : "执行完成", lines.join("\n"));
         console.log("[" + AL_NAME + "] " + tag + " 完成 " + lines.join(" | ").slice(0, 300));
       });
     });
   }).catch(function (e) {
-    $notify(AL_NAME, "脚本异常", (acc.mobile || "账号") + " · " + String((e && e.message) || e).slice(0, 100));
+    $notification.post(AL_NAME, "脚本异常", (acc.mobile || "账号") + " · " + String((e && e.message) || e).slice(0, 100));
   });
 }
 
@@ -732,7 +750,7 @@ function alMain() {
   var store = alStoreLoad();
 
   if (!store.accounts.length) {
-    $notify(AL_NAME, "未获取到 CK", "请确认已加载重写并开启 MitM，打开「1点点 alittleTea+」小程序进入我的页面后再运行");
+    $notification.post(AL_NAME, "未获取到 CK", "请确认已加载重写并开启 MitM，打开「1点点 alittleTea+」小程序进入我的页面后再运行");
     finish();
     return;
   }
@@ -767,7 +785,7 @@ function alMain() {
     if (typeof $response !== "undefined" || (typeof $request !== "undefined" && $request)) {
       try { $done({}); } catch (e2) {}
     } else {
-      try { $notify(AL_NAME, "运行异常", String(e)); $done(); } catch (e3) {}
+      try { $notification.post(AL_NAME, "运行异常", String(e)); $done(); } catch (e3) {}
     }
   }
 })();
