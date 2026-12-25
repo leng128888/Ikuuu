@@ -1,15 +1,16 @@
 #!name=T3打车签到与福气任务
 #!desc=T3打车自动获取CK、自动签到、福气任务、自动刷新CK
 
-
 [Argument]
-cron = switch,true,type=boolean,tag=美的自动打卡
-cookie = switch,true,type=boolean,tag=美的自动获取CK
-crontime = input,"10 9 * * *",type=string,tag=打卡时间
+cookie = switch,true,type=boolean,tag=T3自动获取CK
+loginresp = switch,true,type=boolean,tag=T3登录响应捕获
+cron = switch,true,type=boolean,tag=T3自动签到
+crontime = input,"18 9 * * *",type=string,tag=签到时间
+
 [Script]
-http-request ^https:\/\/passenger\.t3go\.cn\/ script-path=https://raw.githubusercontent.com/leng128888/Ikuuu/main/T3.js, requires-body=true, tag=T3 CK捕获
-http-response ^https:\/\/passenger\.t3go\.cn\/cua-user-api-c\/api\/passenger\/v1\/wpn\/checkLogin script-path=https://raw.githubusercontent.com/leng128888/Ikuuu/main/T3.js, requires-body=true, tag=T3 登录响应捕获
-cron "18 9 * * *" script-path=https://raw.githubusercontent.com/leng128888/Ikuuu/main/T3.js, tag=T3打车签到与福气任务
+request if ${url} ~= /^https:\/\/passenger\.t3go\.cn\// then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/t3.js") with enable=${cookie}, requires_body=true, tag="T3 CK捕获"
+response if ${url} ~= /^https:\/\/passenger\.t3go\.cn\/cua-user-api-c\/api\/passenger\/v1\/wpn\/checkLogin/ then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/t3.js") with enable=${loginresp}, requires_body=true, tag="T3登录响应捕获"
+cron ${crontime} then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/t3.js") with enable=${cron}, timeout=60, tag="T3打车签到与福气任务"
 
 [MITM]
 hostname = passenger.t3go.cn
