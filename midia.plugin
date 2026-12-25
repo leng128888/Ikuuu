@@ -1,0 +1,16 @@
+#!name=美的服务签到
+#!desc=美的服务（midea）小程序每日签到、自动获取CK、多账号支持
+#!author=自用
+#!date=2026-12-20
+
+[Argument]
+cron = switch,true,type=boolean,tag=美的自动打卡
+cookie = switch,true,type=boolean,tag=美的自动获取CK
+crontime = input,"10 9 * * *",type=string,tag=打卡时间
+
+[Script]
+request if ${url} ~= /^https:\/\/(mcsp\.midea\.com|mcsp-api\.midea\.com)\//i then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/midia.js") with enable=${cookie}, requires_body=false, tag="美的Cookie捕获"
+cron ${crontime} then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/midia.js") with enable=${cron}, timeout=60, tag="美的签到"
+
+[MITM]
+hostname = mcsp.midea.com, mcsp-api.midea.com
