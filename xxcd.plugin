@@ -1,0 +1,9 @@
+#!name=星星充电签到与任务
+#!desc=星星充电每日签到、任务领取与奖励、积分查询
+
+[Script]
+http-request ^https:\/\/gateway\.(sccncdn\.com|starcharge\.com)\/apph5\/.* script-path=https://raw.githubusercontent.com/leng128888/Ikuuu/main/xxcd.js, requires-body=false, tag=星星充电CK捕获
+cron "02 11 * * *" script-path=https://raw.githubusercontent.com/leng128888/Ikuuu/main/xxcd.js, tag=星星充电签到与任务
+
+[MITM]
+hostname = gateway.starcharge.com, gateway.sccncdn.com
