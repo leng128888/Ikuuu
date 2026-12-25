@@ -3,23 +3,7 @@
 @Name：一点点奶茶签到（多账号）- Loon版
 @Author：TG@ZenMoFiShi (Loon 移植)
 @Version：2.0.0
-@Desc：一点点奶茶（alittleTea+）小程序每日签到与连签天数奖励核对、自动补签（仅消耗已有次数、不自动下单）、订阅保持50积分领取与分享积分任务（周上限100积分），自动获取并用 openid+unionid 自动刷新 CK（打开小程序我的/签到页一次即可捕获）
-
-=========================================
-Loon 插件配置示例（保存为 Ydd.plugin 或写入 Loon 配置）：
-=========================================
-
-[Script]
-http-request ^https:\/\/crmapi\.alittle-group\.cn\/ script-path=https://raw.githubusercontent.com/Xhy333/QuantumultX/refs/heads/main/ZDH/Ydd.js, requires-body=true, tag=一点点奶茶CK捕获
-cron "38 8 * * *" script-path=https://raw.githubusercontent.com/Xhy333/QuantumultX/refs/heads/main/ZDH/Ydd.js, tag=一点点奶茶签到
-
-[MITM]
-hostname = crmapi.alittle-group.cn
-
-如需传参（可选），可在 cron 行后追加：
-, argument=autoProfile=true&autoResign=true&shareTask=true&shareCap=100&birthday=2000-01-01&gender=3
-
-=========================================
+@Desc：一点点奶茶（alittleTea+）每日签到、连签奖励、自动补签、资料100积分、订阅50积分、分享积分
 */
 
 var AL_NAME = "一点点奶茶签到";
@@ -36,13 +20,10 @@ function alMd5(str) {
     var out = [], i, c;
     for (i = 0; i < s.length; i++) {
       c = s.charCodeAt(i);
-      if (c < 0x80) {
-        out.push(c);
-      } else if (c < 0x800) {
-        out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
-      } else if (c < 0xd800 || c >= 0xe000) {
-        out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
-      } else {
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+      else if (c < 0xd800 || c >= 0xe000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+      else {
         i++;
         c = 0x10000 + (((c & 0x3ff) << 10) | (s.charCodeAt(i) & 0x3ff));
         out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 0x3f), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
@@ -74,8 +55,7 @@ function alMd5(str) {
       else if (k < 48) { F = B ^ C ^ D; g = (3 * k + 5) % 16; }
       else { F = C ^ (B | ~D); g = (7 * k) % 16; }
       var tmp = D;
-      D = C;
-      C = B;
+      D = C; C = B;
       B = (B + rotl((A + F + K[k] + M[g]) >>> 0, shifts[k])) >>> 0;
       A = tmp;
     }
@@ -92,14 +72,20 @@ function alMd5(str) {
   return leHex(a0) + leHex(b0) + leHex(c0) + leHex(d0);
 }
 
-/* ============ 存储（Loon） ============ */
+/* ============ 插件参数读取（Loon） ============ */
+function argEnabled(v, def) {
+  if (v === undefined || v === null) return def;
+  if (typeof v === "boolean") return v;
+  var s = String(v).toLowerCase();
+  if (s === "false" || s === "0" || s === "off" || s === "no") return false;
+  return true;
+}
+
 function alGet(key, def) {
   try {
     var s = $persistentStore.read(key);
     return s ? JSON.parse(s) : def;
-  } catch (e) {
-    return def;
-  }
+  } catch (e) { return def; }
 }
 
 function alSet(key, val) {
@@ -160,19 +146,46 @@ function alWeekKey() {
 function alSleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
 
 function alArgs() {
-  var def = { autoProfile: true, autoResign: true, shareTask: true, shareCap: 100, birthday: "2000-01-01", gender: "3", nickName: "", province: "上海市", city: "上海市", area: "徐汇区" };
+  var def = {
+    autoProfile: true, autoResign: true, shareTask: true, shareCap: 100,
+    birthday: "2000-01-01", gender: "3", nickName: "",
+    province: "上海市", city: "上海市", area: "徐汇区",
+    _cronEnabled: true, _cookieEnabled: true
+  };
   var given = {};
-  if (typeof $argument === "string" && $argument) {
-    var pairs = alParseQuery($argument);
-    for (var k in pairs) {
-      given[k] = true;
-      var v = pairs[k];
-      if (v === "true") def[k] = true;
-      else if (v === "false") def[k] = false;
-      else if (k === "shareCap") def[k] = parseInt(v, 10) || 100;
-      else def[k] = v;
+  try {
+    if (typeof $argument === "object" && $argument !== null) {
+      // Loon [Argument] 对象格式
+      var obj = $argument;
+      for (var k in obj) {
+        if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+        var v = obj[k];
+        if (k === "cron") { def._cronEnabled = argEnabled(v, true); given._cronEnabled = true; }
+        else if (k === "cookie") { def._cookieEnabled = argEnabled(v, true); given._cookieEnabled = true; }
+        else if (k === "crontime") { /* 由插件 cron 行直接使用 */ }
+        else {
+          given[k] = true;
+          if (v === true || v === "true") def[k] = true;
+          else if (v === false || v === "false") def[k] = false;
+          else if (k === "shareCap") def[k] = parseInt(v, 10) || 100;
+          else def[k] = v;
+        }
+      }
+    } else if (typeof $argument === "string" && $argument) {
+      // 兼容 QX 字符串格式
+      var pairs = alParseQuery($argument);
+      for (var k2 in pairs) {
+        given[k2] = true;
+        var v2 = pairs[k2];
+        if (k2 === "cron") def._cronEnabled = argEnabled(v2, true);
+        else if (k2 === "cookie") def._cookieEnabled = argEnabled(v2, true);
+        else if (v2 === "true") def[k2] = true;
+        else if (v2 === "false") def[k2] = false;
+        else if (k2 === "shareCap") def[k2] = parseInt(v2, 10) || 100;
+        else def[k2] = v2;
+      }
     }
-  }
+  } catch (e) {}
   def._given = given;
   return def;
 }
@@ -184,9 +197,7 @@ function alStoreLoad() {
   return d;
 }
 
-function alStoreSave(store) {
-  alSet(AL_STORE, store);
-}
+function alStoreSave(store) { alSet(AL_STORE, store); }
 
 function alFindAccount(store, ref) {
   var accounts = (store && store.accounts) || [];
@@ -229,6 +240,17 @@ function alNewAccount() {
 
 /* ============ CK 捕获 ============ */
 function alCapture() {
+  // Loon 插件 cookie 开关
+  try {
+    if (typeof $argument === "object" && $argument !== null) {
+      if (!argEnabled($argument.cookie, true)) {
+        console.log("[" + AL_NAME + "] cookie 开关已关闭，跳过捕获");
+        $done({});
+        return;
+      }
+    }
+  } catch (e) {}
+
   try {
     var store = alStoreLoad();
     var q = alParseQuery($request.url || "");
@@ -278,7 +300,6 @@ function alCapture() {
     if (ref && ref.indexOf("servicewechat.com") >= 0) acc.referer = ref;
 
     if (changed || isNew) acc.capturedAt = Date.now();
-
     alStoreSave(store);
 
     var now = Date.now();
@@ -319,7 +340,6 @@ function alMakeOpts(method, extra, token, openid, ua, referer) {
   };
 }
 
-/* ============ HTTP（Loon 适配） ============ */
 function alFetchJson(opts, timeoutMs) {
   return new Promise(function (resolve) {
     var done = false;
@@ -361,9 +381,7 @@ function alFetchJson(opts, timeoutMs) {
 function alCreateClient(acc) {
   var ctx = { auth: acc, token: acc.token || "", openid: acc.openid || "", unionid: acc.unionid || "" };
 
-  function save() {
-    alSaveAccount(ctx.auth);
-  }
+  function save() { alSaveAccount(ctx.auth); }
 
   function refresh() {
     if (!ctx.openid || !ctx.unionid) {
@@ -560,12 +578,9 @@ function alRunProfile(c, args, lines) {
       var city = d.city || args.city;
       var area = d.area || args.area;
       var payload = {
-        nickname: String(nick),
-        gender: String(gender),
+        nickname: String(nick), gender: String(gender),
         birthday: String(birthday || ""),
-        province: String(province || ""),
-        city: String(city || ""),
-        area: String(area || "")
+        province: String(province || ""), city: String(city || ""), area: String(area || "")
       };
       if (d.mobile) payload.mobile = String(d.mobile);
       if (d.avatar) payload.avatar = String(d.avatar);
@@ -746,6 +761,14 @@ function alMain() {
   }
 
   var args = alArgs();
+
+  // Loon 插件 cron 开关
+  if (!args._cronEnabled) {
+    console.log("[" + AL_NAME + "] cron 开关已关闭，跳过执行");
+    finish();
+    return;
+  }
+
   var parts = alNowParts();
   var store = alStoreLoad();
 
@@ -757,10 +780,7 @@ function alMain() {
 
   var idx = 0;
   function next() {
-    if (idx >= store.accounts.length) {
-      finish();
-      return;
-    }
+    if (idx >= store.accounts.length) { finish(); return; }
     var acc = store.accounts[idx++];
     try {
       alRunOneAccount(acc, args, parts).then(function () {
