@@ -1,5 +1,8 @@
 #!name=一点点奶茶签到
 #!desc=一点点奶茶（alittleTea+）每日签到、连签奖励、自动补签、资料100积分、订阅50积分、分享积分（周上限100）
+#!date=2026-12-25
+#!author=自用
+#!icon=https://raw.githubusercontent.com/Xhy333/QuantumultX/main/icon/Ydd.png
 
 [Script]
 http-request ^https:\/\/crmapi\.alittle-group\.cn\/ script-path=https://raw.githubusercontent.com/leng128888/Ikuuu/main/ydd.js, requires-body=true, tag=一点点奶茶CK捕获
