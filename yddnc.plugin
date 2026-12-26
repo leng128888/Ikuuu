@@ -1,0 +1,27 @@
+#!name=一点点奶茶签到
+#!desc=一点点奶茶（alittleTea+）每日签到、连签奖励、自动补签、资料100积分、订阅50积分、分享积分、多账号支持
+#!author=TG@ZenMoFiShi (Loon 移植)
+#!date=2026-12-26
+#!version=2.0.1
+
+[Argument]
+cron         = switch,true,type=boolean,tag=定时任务开关（关=不跑定时，仍可抓CK）
+cookie       = switch,true,type=boolean,tag=CK 自动获取开关
+crontime     = input,"10 9 * * *",type=string,tag=定时任务时间（5段 cron）
+autoProfile  = switch,true,type=boolean,tag=自动完善资料领100积分
+autoResign   = switch,true,type=boolean,tag=自动补签（用本周次数）
+shareTask    = switch,true,type=boolean,tag=自动分享领积分
+shareCap     = input,"100",type=string,tag=分享积分每周上限
+nickName     = input,"",type=string,tag=昵称（留空=自动生成）
+gender       = input,"3",type=string,tag=性别（1男 2女 3未知）
+birthday     = input,"2000-01-01",type=string,tag=生日（YYYY-MM-DD）
+province     = input,"上海市",type=string,tag=省
+city         = input,"上海市",type=string,tag=市
+area         = input,"徐汇区",type=string,tag=区
+
+[Script]
+request if ${url} ~= /^https:\/\/crmapi\.alittle-group\.cn\/open/i then script("alittle.js") with enable=${cookie}, requires_body=false, tag="一点点奶茶·CK捕获"
+cron ${crontime} then script("alittle.js") with enable=${cron}, timeout=120, tag="一点点奶茶·每日签到"
+
+[MITM]
+hostname = crmapi.alittle-group.cn
