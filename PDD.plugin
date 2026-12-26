@@ -1,0 +1,19 @@
+#!name=拼多多打卡
+#!desc=拼多多自动获取CK、每日打卡（含消费券点亮）
+#!author=TG@ZenMoFiShi (Loon 移植)
+#!date=2026-12-26
+#!version=1.2.1
+
+[Argument]
+cron     = switch,true,type=boolean,tag=拼多多自动打卡（含点亮）
+cookie   = switch,true,type=boolean,tag=拼多多自动获取CK
+crontime = input,"18 8 * * *",type=string,tag=打卡时间（5段 cron）
+
+[Script]
+request if ${url} ~= /^https:\/\/m\.pinduoduo\.net\//i then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/pdd.js") with enable=${cookie}, requires_body=false, tag="拼多多·CK捕获(m)"
+request if ${url} ~= /^https:\/\/api\.pinduoduo\.com\/api\//i then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/pdd.js") with enable=${cookie}, requires_body=false, tag="拼多多·CK捕获(api)"
+request if ${url} ~= /^https:\/\/mobile\.yangkeduo\.com\//i then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/pdd.js") with enable=${cookie}, requires_body=false, tag="拼多多·CK捕获(ykd)"
+cron ${crontime} then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/pdd.js") with enable=${cron}, timeout=180, tag="拼多多·打卡与点亮"
+
+[MITM]
+hostname = m.pinduoduo.net, api.pinduoduo.com, mobile.yangkeduo.com
