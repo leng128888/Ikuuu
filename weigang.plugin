@@ -1,0 +1,19 @@
+#!name=卫岗牛奶签到
+#!desc=卫岗牛奶微信小程序每日自动签到、连签奖励核对、会话自动续期、多账号隔离
+#!author=TG@ZenMoFiShi (Loon 移植)
+#!date=2026-12-28
+#!version=1.0.1
+
+[Argument]
+cron     = switch,true,type=boolean,tag=卫岗牛奶自动签到
+cookie   = switch,true,type=boolean,tag=卫岗牛奶自动捕获凭证
+crontime = input,"12 8 * * *",type=string,tag=签到时间（5段 cron）
+
+[Script]
+request  if ${url} ~= /^https:\/\/uic\.youzan\.com\/passport\//i then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/weigang.js") with enable=${cookie}, requires_body=false, tag="卫岗·UIC请求捕获"
+response if ${url} ~= /^https:\/\/uic\.youzan\.com\/passport\/general\/auth\.json/i then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/weigang.js") with enable=${cookie}, requires_body=true, tag="卫岗·auth响应捕获"
+request  if ${url} ~= /^https:\/\/h5\.youzan\.com\/.*[?&](?:(?:kdt_id|kdtId)=93047526|(?:app_id|appId)=wx4aecbcde2d174feb)(?:&|$)/i then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/weigang.js") with enable=${cookie}, requires_body=false, tag="卫岗·H5请求捕获"
+cron ${crontime} then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/weigang.js") with enable=${cron}, timeout=120, tag="卫岗·签到任务"
+
+[MITM]
+hostname = uic.youzan.com, h5.youzan.com
