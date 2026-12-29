@@ -1,0 +1,29 @@
+#!name=中国移动签到
+#!desc=中国移动 App 每日自动签到、领取奖励、CK 自动捕获与自动刷新
+#!author=TG@ZenMoFiShi (Loon 移植)
+#!date=2026-12-29
+#!version=1.0.1
+
+[Argument]
+cron     = switch,true,type=boolean,tag=中国移动自动签到
+cookie   = switch,true,type=boolean,tag=中国移动自动获取CK
+crontime = input,"5 8 * * *",type=string,tag=签到时间（5段 cron）
+
+[Script]
+# ==== 活动页请求头（H5 token）====
+request  if ${url} ~= /^https:\/\/wx\.10086\.cn\/qwhdhub\/api\/mark\//i then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/cmcc_sign.js") with enable=${cookie}, requires_body=false, tag="移动·活动请求CK"
+# ==== 活动页响应头（H5 token + set-cookie）====
+response if ${url} ~= /^https:\/\/wx\.10086\.cn\/qwhdhub\/qwhdmark\//i then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/cmcc_sign.js") with enable=${cookie}, requires_body=true, tag="移动·活动响应CK"
+# ==== SSO 登录请求体（appToken/jwt/base）====
+request  if ${url} ~= /^https:\/\/wx\.10086\.cn\/qwhdsso\/appTokenLogin/i then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/cmcc_sign.js") with enable=${cookie}, requires_body=true, tag="移动·SSO请求CK"
+# ==== SSO 登录响应体（jwt）====
+response if ${url} ~= /^https:\/\/wx\.10086\.cn\/qwhdsso\/appTokenLogin/i then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/cmcc_sign.js") with enable=${cookie}, requires_body=true, tag="移动·SSO响应CK"
+# ==== App 自动登录请求体（加密模板 tpl）====
+request  if ${url} ~= /^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/LN\/.+autoLogin/i then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/cmcc_sign.js") with enable=${cookie}, requires_body=true, tag="移动·App请求CK"
+# ==== App 自动登录响应体（JSESSIONID）====
+response if ${url} ~= /^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/LN\/.+autoLogin/i then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/cmcc_sign.js") with enable=${cookie}, requires_body=true, tag="移动·App响应CK"
+# ==== 定时签到 ====
+cron ${crontime} then script("https://raw.githubusercontent.com/leng128888/Ikuuu/main/cmcc_sign.js") with enable=${cron}, timeout=120, tag="移动·签到任务"
+
+[MITM]
+hostname = wx.10086.cn, client.app.coc.10086.cn
